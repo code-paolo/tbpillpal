@@ -1,0 +1,1 @@
+import{aS as e,K as t}from"./index-C3MCJcqQ.js";const c=e,l=({resource:n,action:r,resourceId:s,children:i,fallback:o=null})=>{const{canAccess:a,isLoading:u}=c(n,r,s);return u?null:a?t.jsx(t.Fragment,{children:i}):t.jsx(t.Fragment,{children:o})};export{l as W,c as u};

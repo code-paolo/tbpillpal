@@ -1,0 +1,208 @@
+/**
+ * Theme Extensions
+ * 
+ * Additional custom styles to enhance the TB Companion theme
+ * using #003D61 (dark blue) and #AFED02 (bright lime green).
+ */
+
+/* Custom accent button with lime green background */
+.btn-accent {
+  background-color: hsl(81, 98%, 47%) !important; /* #AFED02 */
+  color: hsl(204, 100%, 19%) !important; /* #003D61 */
+  font-weight: 500;
+  border: none;
+  box-shadow: 0 2px 10px rgba(175, 237, 2, 0.3);
+  transition: all 0.2s ease-in-out;
+}
+
+.btn-accent:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(175, 237, 2, 0.4);
+  filter: brightness(1.05);
+}
+
+.btn-accent:active {
+  transform: translateY(0px);
+  box-shadow: 0 1px 5px rgba(175, 237, 2, 0.3);
+}
+
+/* Custom primary button with dark blue background */
+.btn-primary-custom {
+  background-color: hsl(204, 100%, 19%) !important; /* #003D61 */
+  color: white !important;
+  font-weight: 500;
+  border: none;
+  box-shadow: 0 2px 8px rgba(0, 61, 97, 0.3);
+  transition: all 0.2s ease-in-out;
+}
+
+.btn-primary-custom:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 61, 97, 0.4);
+  filter: brightness(1.1);
+}
+
+.btn-primary-custom:active {
+  transform: translateY(0px);
+  box-shadow: 0 1px 5px rgba(0, 61, 97, 0.3);
+}
+
+/* Custom gradient backgrounds */
+.bg-primary-gradient {
+  background: linear-gradient(
+    135deg,
+    hsl(204, 100%, 19%) 0%,
+    hsl(200, 100%, 25%) 100%
+  );
+}
+
+.bg-accent-gradient {
+  background: linear-gradient(
+    135deg,
+    hsl(81, 98%, 47%) 0%,
+    hsl(90, 100%, 45%) 100%
+  );
+}
+
+.bg-primary-accent-gradient {
+  background: linear-gradient(
+    135deg,
+    hsl(204, 100%, 19%) 0%,
+    hsl(81, 98%, 47%) 100%
+  );
+}
+
+/* Custom cards with subtle accent border */
+.card-accent {
+  border-left: 3px solid hsl(81, 98%, 47%);
+  border-radius: 0.5rem;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+  transition: all 0.3s ease-in-out;
+}
+
+.card-accent:hover {
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.1);
+  transform: translateY(-2px);
+}
+
+/* Pulsing animation for notifications and alerts */
+@keyframes pulse-accent {
+  0% {
+    box-shadow: 0 0 0 0 rgba(175, 237, 2, 0.4);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(175, 237, 2, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(175, 237, 2, 0);
+  }
+}
+
+.pulse-accent {
+  animation: pulse-accent 2s infinite;
+}
+
+/* Enhanced focus states */
+.focus-accent:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(175, 237, 2, 0.5);
+}
+
+.focus-primary:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(0, 61, 97, 0.5);
+}
+
+/* Custom badges */
+.badge-primary {
+  background-color: hsl(204, 100%, 19%, 0.1);
+  color: hsl(204, 100%, 19%);
+  border: 1px solid hsl(204, 100%, 19%, 0.2);
+  font-weight: 500;
+}
+
+.badge-accent {
+  background-color: hsl(81, 98%, 47%, 0.1);
+  color: hsl(204, 100%, 19%);
+  border: 1px solid hsl(81, 98%, 47%, 0.3);
+  font-weight: 500;
+}
+
+/* Status indicators */
+.status-dot {
+  height: 8px;
+  width: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  margin-right: 6px;
+}
+
+.status-active {
+  background-color: hsl(81, 98%, 47%);
+  box-shadow: 0 0 0 2px rgba(175, 237, 2, 0.2);
+}
+
+.status-pending {
+  background-color: hsl(39, 100%, 50%);
+  box-shadow: 0 0 0 2px rgba(255, 166, 0, 0.2);
+}
+
+.status-inactive {
+  background-color: hsl(0, 0%, 70%);
+  box-shadow: 0 0 0 2px rgba(180, 180, 180, 0.2);
+}
+
+/* Advanced data tables */
+.table-enhanced {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+  border-radius: 0.5rem;
+  overflow: hidden;
+}
+
+.table-enhanced thead {
+  background-color: hsl(204, 100%, 19%, 0.05);
+}
+
+.table-enhanced th {
+  border-bottom: 2px solid hsl(204, 100%, 19%, 0.1);
+  padding: 12px 16px;
+  text-align: left;
+  font-weight: 600;
+  color: hsl(204, 100%, 19%);
+}
+
+.table-enhanced td {
+  padding: 12px 16px;
+  border-bottom: 1px solid hsl(204, 100%, 19%, 0.05);
+  transition: background-color 0.2s ease;
+}
+
+.table-enhanced tbody tr:hover td {
+  background-color: hsl(204, 100%, 19%, 0.03);
+}
+
+.table-enhanced tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* Custom section headers */
+.section-header {
+  position: relative;
+  margin-bottom: 1.5rem;
+  padding-bottom: 0.5rem;
+  font-weight: 600;
+  color: hsl(204, 100%, 19%);
+}
+
+.section-header::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 40px;
+  height: 3px;
+  background-color: hsl(81, 98%, 47%);
+  border-radius: 1.5px;
+}

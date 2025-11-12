@@ -1,0 +1,1549 @@
+import { useState, useEffect } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
+import { useToast } from "@/components/ui/use-toast";
+import {
+  ArrowLeft,
+  User,
+  Calendar,
+  Phone,
+  FileText,
+  Activity,
+  Pill,
+  RotateCw,
+  BarChart,
+  LineChart,
+  ChevronDown,
+  Download,
+  AlertCircle,
+  MessageSquare,
+  ArrowDownUp,
+  ShieldAlert, // Ensure ShieldAlert is imported
+} from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
+import { Patient } from "./patient-schema";
+import { useAuth } from "@/hooks/use-auth";
+import { useAuthorization } from "@/hooks/use-authorization";
+import { AccessDenied } from "@/components/auth/with-authorization";
+import { patientServiceRBAC } from "./patient-service-rbac";
+import { UserRole } from "../auth/role-access-control";
+import { PatientRankCard } from "../rank/components/patient-rank-card";
+import {
+  collection,
+  query,
+  where,
+  getDocs,
+  orderBy,
+  doc,
+  DocumentReference,
+  Timestamp,
+  getDoc,
+} from "firebase/firestore";
+import { COLLECTIONS } from "@/lib/constants/collections";
+import { db } from "@/lib/firebase";
+import { Link } from "react-router-dom";
+import { MarkDeceasedButton } from "./components/mark-deceased-button";
+import { DeceasedPatientBanner } from "./components/deceased-patient-banner";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Skeleton } from "@/components/ui/skeleton";
+
+interface TreatmentPhase {
+  id: string;
+  phase_name?: string;
+  phase_number?: number;
+  treatment_status?: string;
+  start_date?: any;
+  end_date?: any;
+  description?: string;
+  outcome?: string;
+  outcome_definition?: string;
+  [key: string]: any;
+}
+
+interface TreatmentPlan {
+  id: string;
+  status?: string;
+  start_date?: any;
+  end_date?: any;
+  notes?: string;
+  prescribed_by?: any;
+  regimen_ref?: any;
+  phases: TreatmentPhase[];
+  [key: string]: any;
+}
+
+interface PatientNotification {
+  id: string;
+  patient_ref: DocumentReference;
+  tb_code: string;
+  notification_type: string;
+  notification_msg: string;
+  trigger_source: string;
+  notification_isRead: boolean;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+export const PatientDetailPage = () => {
+  const { patientId } = useParams<{ patientId: string }>();
+  const navigate = useNavigate();
+  const { toast } = useToast();
+  const [activeTab, setActiveTab] = useState("info");
+  const { user } = useAuth();
+  const { canAccess, isLoading: authLoading } = useAuthorization(
+    "patient",
+    "view",
+    patientId
+  );
+  const [labResults, setLabResults] = useState<any[]>([]);
+  const [checkups, setCheckups] = useState<any[]>([]);
+  const [checkupSortOrder, setCheckupSortOrder] = useState<"asc" | "desc">(
+    "asc"
+  );
+  const [labResultsLoading, setLabResultsLoading] = useState(false);
+  const [checkupsLoading, setCheckupsLoading] = useState(false);
+  const [treatments, setTreatments] = useState<TreatmentPlan[]>([]);
+  const [treatmentsLoading, setTreatmentsLoading] = useState(false);
+  const [openLabResults, setOpenLabResults] = useState<Record<string, boolean>>(
+    {}
+  );
+  const [openCheckups, setOpenCheckups] = useState<Record<string, boolean>>({});
+  const [openTreatments, setOpenTreatments] = useState<Record<string, boolean>>(
+    {}
+  );
+  const [notifications, setNotifications] = useState<PatientNotification[]>([]);
+  const [notificationsLoading, setNotificationsLoading] = useState(false);
+
+  // Fetch patient data
+  const {
+    data: patient,
+    isLoading,
+    isError,
+    error,
+    refetch: refetchPatient,
+  } = useQuery({
+    queryKey: ["patient", patientId],
+    queryFn: () => {
+      if (!user?.uid || !user?.userType || !patientId) {
+        return null;
+      }
+      // Use the RBAC service instead of direct calls
+      return patientServiceRBAC.getPatientById(
+        user.uid,
+        user.userType as UserRole,
+        patientId
+      );
+    },
+    enabled: !!patientId && !!user && canAccess, // Only fetch if authenticated user has permission
+  });
+
+  useEffect(() => {
+    if (isError) {
+      toast({
+        title: "Error",
+        description: "Failed to load patient details. Please try again.",
+        variant: "destructive",
+      });
+    }
+  }, [isError, toast]);
+
+  // Determine if current user has permission to view this patient
+  const hasPermission =
+    canAccess ||
+    (user?.userType === "patient" && patient?.user_ref === user.uid);
+
+  // Format address
+  const formatAddress = (patient?: Patient | null) => {
+    if (!patient) return "No address information";
+
+    const addressParts = [];
+    if (patient.house_no) addressParts.push(patient.house_no);
+    if (patient.street) addressParts.push(patient.street);
+    if (patient.barangay) addressParts.push(patient.barangay);
+    if (patient.city) addressParts.push(patient.city);
+    if (patient.province) addressParts.push(patient.province);
+
+    return addressParts.length > 0
+      ? addressParts.join(", ")
+      : "No address information";
+  };
+
+  // Format date
+  const formatDate = (dateValue: any) => {
+    if (!dateValue) return "Not provided";
+
+    try {
+      if (dateValue instanceof Date) {
+        return dateValue.toLocaleDateString();
+      } else if (dateValue.toDate && typeof dateValue.toDate === "function") {
+        return dateValue.toDate().toLocaleDateString();
+      } else if (dateValue.seconds) {
+        return new Date(dateValue.seconds * 1000).toLocaleDateString();
+      } else {
+        return new Date(dateValue).toLocaleDateString();
+      }
+    } catch (e) {
+      return "Invalid date";
+    }
+  };
+
+  useEffect(() => {
+    const fetchLabResults = async () => {
+      if (activeTab !== "lab" || !patientId || !patient?.tb_code) return;
+
+      try {
+        setLabResultsLoading(true);
+        const labResultsQuery = query(
+          collection(db, COLLECTIONS.LAB_RESULTS),
+          where("tb_code", "==", patient.tb_code),
+          orderBy("test_date", "desc")
+        );
+
+        const snapshot = await getDocs(labResultsQuery);
+        // Use Promise.all to handle async fetching of tested_by names
+        const resultsPromises = snapshot.docs.map(async (doc) => {
+          // Make this async
+          const data = doc.data();
+          let testedByName = "Not specified";
+
+          // Check if data.tested_by is a DocumentReference (to healthcare_worker collection)
+          if (data.tested_by && data.tested_by instanceof DocumentReference) {
+            try {
+              const healthcareWorkerDocSnap = await getDoc(data.tested_by);
+              if (healthcareWorkerDocSnap.exists()) {
+                const healthcareWorkerData = healthcareWorkerDocSnap.data();
+                // Now, get the user_ref from the healthcare_worker document
+                if (
+                  healthcareWorkerData.user_ref &&
+                  healthcareWorkerData.user_ref instanceof DocumentReference
+                ) {
+                  const userDocSnap = await getDoc(
+                    healthcareWorkerData.user_ref
+                  );
+                  if (userDocSnap.exists()) {
+                    const userData = userDocSnap.data() as {
+                      first_name?: string;
+                      last_name?: string;
+                    };
+                    testedByName =
+                      `${userData.first_name || ""} ${
+                        userData.last_name || ""
+                      }`.trim() || "Unknown User";
+                  } else {
+                    testedByName = "Unknown User (User record not found)";
+                  }
+                } else {
+                  testedByName = "Unknown User (User reference missing)";
+                }
+              } else {
+                testedByName = "Unknown User (HCW record not found)";
+              }
+            } catch (e) {
+              console.error("Error fetching tested_by details:", e);
+              testedByName = "Error fetching name";
+            }
+          } else if (typeof data.tested_by === "string") {
+            // If it's already a string, use it directly
+            testedByName = data.tested_by || "Not specified";
+          } else if (data.tested_by) {
+            // Fallback if it's an object but not a DocumentReference (e.g. from an older structure)
+            console.warn(
+              "tested_by is an object but not a DocumentReference:",
+              data.tested_by
+            );
+            testedByName = "Invalid 'tested_by' format";
+          }
+
+          return {
+            id: doc.id,
+            test_type: data.test_type || "Unknown Test",
+            result: data.result || "No result recorded",
+            test_date: data.test_date, // This could be a Timestamp object, handled by formatDate
+            tested_by: testedByName, // Now this will be a string
+            file_upload: data.file_upload || null,
+            interpretation: data.interpretation || "",
+            notes: data.notes || "",
+            status: determineLabResultStatus(data.result, data.test_type),
+            created_at: data.created_at || null, // Add created_at for the record
+            updated_at: data.updated_at || null, // Add updated_at for the record
+          };
+        });
+
+        const results = await Promise.all(resultsPromises); // Await all promises
+        setLabResults(results);
+      } catch (error) {
+        console.error("Error fetching lab results:", error);
+        toast({
+          title: "Error",
+          description: "Failed to load lab results. Please try again.",
+          variant: "destructive",
+        });
+      } finally {
+        setLabResultsLoading(false);
+      }
+    };
+
+    fetchLabResults();
+  }, [activeTab, patientId, patient?.tb_code, toast]);
+
+  // Add helper function to determine status based on result
+  const determineLabResultStatus = (
+    result: string,
+    testType: string
+  ): "normal" | "abnormal" | "critical" | "pending" => {
+    if (!result) return "pending";
+
+    const resultLower = result.toLowerCase();
+
+    // GeneXpert special case
+    if (testType === "GeneXpert") {
+      if (resultLower.includes("not detected")) return "normal";
+      if (
+        resultLower.includes("detected") &&
+        resultLower.includes("resistance")
+      )
+        return "critical";
+      if (resultLower.includes("detected")) return "abnormal";
+      return "pending";
+    }
+
+    // Sputum special case
+    if (testType === "Sputum") {
+      if (resultLower.includes("negative")) return "normal";
+      if (resultLower.includes("positive")) return "abnormal";
+      return "pending";
+    }
+
+    // General case
+    if (resultLower.includes("normal") || resultLower.includes("negative"))
+      return "normal";
+    if (resultLower.includes("abnormal") || resultLower.includes("positive"))
+      return "abnormal";
+    if (resultLower.includes("critical")) return "critical";
+
+    return "pending";
+  };
+
+  useEffect(() => {
+    const fetchCheckups = async () => {
+      if (activeTab !== "checkups" || !patientId || !patient?.tb_code) return;
+
+      try {
+        setCheckupsLoading(true);
+        const checkupsCollectionRef = collection(
+          db,
+          COLLECTIONS.MONTHLY_CHECKUP
+        );
+        const checkupsQuery = query(
+          checkupsCollectionRef,
+          where("tb_code", "==", patient.tb_code),
+          orderBy("checkup_date", checkupSortOrder)
+        );
+        const snapshot = await getDocs(checkupsQuery);
+        const checkupsData = snapshot.docs.map((doc) => ({
+          id: doc.id,
+          ...doc.data(),
+        }));
+        setCheckups(checkupsData);
+      } catch (error) {
+        console.error("Error fetching checkups:", error);
+        toast({
+          title: "Error",
+          description: "Failed to load monthly checkups.",
+          variant: "destructive",
+        });
+      } finally {
+        setCheckupsLoading(false);
+      }
+    };
+
+    fetchCheckups();
+  }, [activeTab, patientId, patient?.tb_code, toast, checkupSortOrder]);
+
+  useEffect(() => {
+    const fetchTreatmentPlans = async () => {
+      if (activeTab !== "treatment" || !patientId || !patient?.tb_code) return;
+
+      try {
+        setTreatmentsLoading(true);
+        const treatmentQuery = query(
+          collection(db, COLLECTIONS.TREATMENT_PLAN),
+          where("tb_code", "==", patient.tb_code),
+          orderBy("start_date", "desc")
+        );
+
+        const snapshot = await getDocs(treatmentQuery);
+        const treatmentPlans = snapshot.docs.map((docSnap): TreatmentPlan => {
+          const data = docSnap.data();
+          return {
+            id: docSnap.id,
+            ...data, // Spread all other data from the document
+            phases: [] as TreatmentPhase[], // Initialize phases
+          } as TreatmentPlan; // Explicitly cast to TreatmentPlan
+        });
+
+        // For each treatment plan, fetch its treatment phases and healthcare worker info
+        for (const plan of treatmentPlans) {
+          const phasesQuery = query(
+            collection(db, COLLECTIONS.TREATMENT_PHASES),
+            where(
+              "treatment_plan_ref",
+              "==",
+              doc(db, COLLECTIONS.TREATMENT_PLAN, plan.id)
+            ),
+            orderBy("phase_number", "asc")
+          );
+
+          const phasesSnapshot = await getDocs(phasesQuery);
+          plan.phases = phasesSnapshot.docs.map((phaseDoc) => ({
+            // Renamed doc to phaseDoc to avoid conflict
+            id: phaseDoc.id,
+            ...phaseDoc.data(),
+          }));
+
+          // Fetch healthcare worker name if reference exists
+          if (
+            plan.healthcare_worker_ref &&
+            plan.healthcare_worker_ref instanceof DocumentReference
+          ) {
+            try {
+              const hcwDoc = await getDoc(plan.healthcare_worker_ref);
+              if (hcwDoc.exists()) {
+                const hcwData = hcwDoc.data();
+                // Ensure user_ref exists and is a DocumentReference
+                const userRefFromHcw = hcwData?.user_ref; // Use optional chaining for safety
+                if (
+                  userRefFromHcw &&
+                  userRefFromHcw instanceof DocumentReference
+                ) {
+                  // Check its type
+                  const userDoc = await getDoc(userRefFromHcw); // Now use it
+                  if (userDoc.exists()) {
+                    const userData = userDoc.data() as {
+                      first_name?: string;
+                      middle_name?: string;
+                      last_name?: string;
+                      suffix?: string;
+                    };
+                    // Construct the full name, handling potential undefined parts and extra spaces
+                    const nameParts = [
+                      userData.first_name,
+                      userData.middle_name,
+                      userData.last_name,
+                      userData.suffix,
+                    ].filter(Boolean);
+
+                    plan.prescribed_by =
+                      nameParts.join(" ").trim() || "Unnamed User";
+                  } else {
+                    plan.prescribed_by = "Prescriber user record not found";
+                  }
+                } else {
+                  plan.prescribed_by =
+                    "Prescriber user reference missing/invalid in HCW record";
+                }
+              } else {
+                plan.prescribed_by =
+                  "Prescribing healthcare worker record not found";
+              }
+            } catch (error) {
+              console.error(
+                "Error fetching healthcare worker details for plan:",
+                plan.id,
+                error
+              );
+              plan.prescribed_by = "Error fetching prescriber details";
+            }
+          } else if (plan.healthcare_worker_ref) {
+            plan.prescribed_by = "Invalid HCW reference format";
+            console.warn(
+              "Invalid healthcare_worker_ref format for plan:",
+              plan.id,
+              plan.healthcare_worker_ref
+            );
+          } else {
+            plan.prescribed_by = "Prescriber not assigned";
+          }
+        }
+
+        setTreatments(treatmentPlans);
+      } catch (error) {
+        console.error("Error fetching treatment plans:", error);
+        toast({
+          title: "Error",
+          description: "Failed to load treatment plans. Please try again.",
+          variant: "destructive",
+        });
+      } finally {
+        setTreatmentsLoading(false);
+      }
+    };
+
+    fetchTreatmentPlans();
+  }, [activeTab, patientId, patient?.tb_code, toast]);
+
+  // Fetch notifications when tab is active
+  useEffect(() => {
+    const fetchNotifications = async () => {
+      if (activeTab !== "notifications" || !patientId) return;
+
+      try {
+        setNotificationsLoading(true);
+        const patientDocRef = doc(db, COLLECTIONS.PATIENTS, patientId);
+        const notificationsQuery = query(
+          collection(db, COLLECTIONS.PATIENT_NOTIFICATIONS),
+          where("patient_ref", "==", patientDocRef),
+          orderBy("created_at", "desc")
+        );
+
+        const snapshot = await getDocs(notificationsQuery);
+        const fetchedNotifications = snapshot.docs.map((doc) => ({
+          id: doc.id,
+          ...(doc.data() as Omit<PatientNotification, "id">),
+        }));
+
+        setNotifications(fetchedNotifications);
+      } catch (error) {
+        console.error("Error fetching patient notifications:", error);
+        toast({
+          title: "Error",
+          description:
+            "Failed to load patient notifications. Please try again.",
+          variant: "destructive",
+        });
+      } finally {
+        setNotificationsLoading(false);
+      }
+    };
+
+    fetchNotifications();
+  }, [activeTab, patientId, toast]);
+
+  // Add toggle functions to handle item expansion
+  const toggleLabResult = (id: string) => {
+    setOpenLabResults((prev) => ({
+      ...prev,
+      [id]: !prev[id],
+    }));
+  };
+
+  const toggleCheckup = (id: string) => {
+    setOpenCheckups((prev) => ({
+      ...prev,
+      [id]: !prev[id],
+    }));
+  };
+
+  const toggleTreatment = (id: string) => {
+    setOpenTreatments((prev) => ({
+      ...prev,
+      [id]: !prev[id],
+    }));
+  };
+
+  const toggleCheckupSortOrder = () => {
+    setCheckupSortOrder((prevOrder) => (prevOrder === "asc" ? "desc" : "asc"));
+  };
+
+  // Format timestamp for display
+  const formatTimestamp = (timestamp: Timestamp) => {
+    if (!timestamp || typeof timestamp.toDate !== "function") {
+      return "Invalid date";
+    }
+    return timestamp.toDate().toLocaleString(); // Adjust format as needed
+  };
+
+  // Loading skeleton component
+  const LoadingSkeleton = () => (
+    <div className="space-y-6">
+      <div className="flex items-center space-x-4">
+        <Skeleton className="h-12 w-12 rounded-full" />
+        <div className="space-y-2">
+          <Skeleton className="h-4 w-[250px]" />
+          <Skeleton className="h-4 w-[200px]" />
+        </div>
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        {[1, 2, 3].map((i) => (
+          <Card key={i}>
+            <CardHeader>
+              <Skeleton className="h-5 w-[140px]" />
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {[1, 2, 3, 4].map((j) => (
+                <Skeleton key={j} className="h-4 w-full" />
+              ))}
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+
+  // Error state component
+  const ErrorState = ({ message }: { message: string }) => (
+    <Alert variant="destructive" className="my-6">
+      <AlertCircle className="h-4 w-4" />
+      <AlertTitle>Error</AlertTitle>
+      <AlertDescription>{message}</AlertDescription>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => refetchPatient()}
+        className="mt-2"
+      >
+        Try Again
+      </Button>
+    </Alert>
+  );
+
+  if (authLoading) {
+    return (
+      <div className="container mx-auto py-6">
+        <LoadingSkeleton />
+      </div>
+    );
+  }
+
+  if (!canAccess) {
+    return (
+      <AccessDenied
+        message="You don't have permission to view this patient's details."
+        showBackButton={true}
+      />
+    );
+  }
+
+  if (isLoading) {
+    return (
+      <div className="container mx-auto py-6">
+        <LoadingSkeleton />
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <div className="container mx-auto py-6">
+        <ErrorState
+          message={
+            error?.message ||
+            "Failed to load patient details. Please try again."
+          }
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="container mx-auto py-6">
+      {/* Display banner if patient is deceased */}
+      {patient && <DeceasedPatientBanner patient={patient} />}
+
+      {/* Display banner if patient has DR TB (Assuming DrTbStatusBanner component exists from previous suggestions) */}
+      {/* {patient && <DrTbStatusBanner patient={patient} />} */}
+
+      {/* Header with back button - now with better accessibility */}
+      <div className="flex flex-col md:flex-row items-start md:items-center justify-between mb-6 gap-4 md:gap-0">
+        <div className="flex items-center">
+          <Button
+            variant="outline"
+            size="icon"
+            className="mr-4"
+            onClick={() => navigate(-1)}
+            aria-label="Go back"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
+          <div>
+            <h1 className="text-2xl font-bold flex items-center gap-2">
+              Patient Details
+              {patient?.tb_code && (
+                <Badge variant="outline">{patient.tb_code}</Badge>
+              )}
+            </h1>
+            {patient && (
+              <p className="text-muted-foreground">
+                {[patient.first_name, patient.middle_name, patient.last_name]
+                  .filter(Boolean)
+                  .join(" ")}
+              </p>
+            )}
+          </div>
+        </div>
+
+        {/* Action buttons with better visual hierarchy */}
+        {patientId && (
+          <div className="flex flex-wrap gap-2 w-full md:w-auto justify-start md:justify-end">
+            <Button
+              variant="outline"
+              onClick={() =>
+                navigate(`/dashboard/recovery-journey/${patientId}`)
+              }
+              className="flex items-center"
+              aria-label="View Recovery Journey"
+            >
+              <BarChart className="h-4 w-4 mr-2" />
+              Recovery Journey
+            </Button>
+
+            <Button
+              variant="outline"
+              onClick={() =>
+                navigate(`/dashboard/treatment-progress/${patientId}`)
+              }
+              className="flex items-center"
+              aria-label="View Treatment Progress"
+            >
+              <LineChart className="h-4 w-4 mr-2" />
+              Treatment Progress
+            </Button>
+
+            {patient &&
+              !patient.date_of_death &&
+              patient.status !== "deceased" && (
+                <MarkDeceasedButton
+                  patient={patient as Patient}
+                  onSuccess={refetchPatient}
+                />
+              )}
+          </div>
+        )}
+      </div>
+
+      {/* Content tabs with improved loading states */}
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
+        <TabsList className="grid w-full grid-cols-6 mb-4">
+          <TabsTrigger value="info">Information</TabsTrigger>
+          <TabsTrigger value="treatment">Treatment</TabsTrigger>
+          <TabsTrigger value="lab">Lab Results</TabsTrigger>
+          <TabsTrigger value="checkups">Checkups</TabsTrigger>
+          <TabsTrigger value="rewards">Rank</TabsTrigger>
+          <TabsTrigger value="notifications">Notifications</TabsTrigger>
+        </TabsList>
+
+        {/* Patient Information Tab */}
+        <TabsContent value="info">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+            {/* Personal Information */}
+            <Card className="shadow-md border-2 border-primary/10">
+              <CardHeader className="bg-primary/5 rounded-t-md">
+                <CardTitle className="flex items-center text-lg gap-2">
+                  <User className="h-5 w-5 text-primary" />
+                  <span>Personal Information</span>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-5 py-6">
+                <div>
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">
+                    Full Name
+                  </p>
+                  <p className="text-base font-medium">
+                    {patient?.first_name || "N/A"} {patient?.middle_name || ""}{" "}
+                    {patient?.last_name || "N/A"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">
+                    Patient Type
+                  </p>
+                  <p className="capitalize text-base">
+                    {patient?.patient_type || "Not specified"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">
+                    Gender
+                  </p>
+                  <p className="capitalize text-base">
+                    {patient?.sex || "Not specified"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">
+                    Birth Date
+                  </p>
+                  <p className="text-base">
+                    {patient?.birth_date
+                      ? formatDate(patient.birth_date)
+                      : "Not provided"}
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+            {/* Contact Information */}
+            <Card className="shadow-md border-2 border-primary/10">
+              <CardHeader className="bg-primary/5 rounded-t-md">
+                <CardTitle className="flex items-center text-lg gap-2">
+                  <Phone className="h-5 w-5 text-primary" />
+                  <span>Contact Information</span>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-5 py-6">
+                <div>
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">
+                    Phone Number
+                  </p>
+                  <p className="text-base">
+                    {patient?.contact_number || "Not provided"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">
+                    Email Address
+                  </p>
+                  <p className="text-base">
+                    {patient?.email_address || "Not provided"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">
+                    Address
+                  </p>
+                  <p className="text-base">{formatAddress(patient)}</p>
+                </div>
+              </CardContent>
+            </Card>
+            {/* Patient TB Information */}
+            <Card className="shadow-md border-2 border-primary/10">
+              <CardHeader className="bg-primary/5 rounded-t-md">
+                <CardTitle className="flex items-center text-lg gap-2">
+                  <FileText className="h-5 w-5 text-primary" />
+                  <span>TB Information</span>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-5 py-6">
+                {patient?.ds_tb_status === "dr_tb_detected" && (
+                  <Alert variant="destructive" className="mb-4">
+                    <AlertCircle className="h-4 w-4" />
+                    <AlertTitle>Drug-Resistant TB Detected</AlertTitle>
+                    <AlertDescription className="space-y-2">
+                      <div>
+                        <strong>Status:</strong>{" "}
+                        {patient.ds_tb_status.replace(/_/g, " ").toUpperCase()}
+                      </div>
+                      {patient.referral_status && (
+                        <div>
+                          <strong>Referral:</strong>{" "}
+                          {patient.referral_status.replace(/_/g, " ")}
+                        </div>
+                      )}
+                      <div className="mt-2">
+                        This patient requires specialized DR-TB treatment
+                        protocol.
+                      </div>
+                    </AlertDescription>
+                  </Alert>
+                )}
+                <div>
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">
+                    TB Code
+                  </p>
+                  <p className="text-base">
+                    {patient?.tb_code || "Not assigned"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">
+                    Experience Points
+                  </p>
+                  <p className="text-base">{patient?.experience || 0}</p>
+                </div>
+                <div>
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">
+                    Registration Date
+                  </p>
+                  <p className="text-base">
+                    {patient?.created_at
+                      ? formatDate(patient.created_at)
+                      : "Not recorded"}
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+
+        {/* Treatment History Tab */}
+        <TabsContent value="treatment">
+          <Card className="shadow-md border-2 border-primary/10">
+            <CardHeader className="bg-primary/5 rounded-t-md">
+              <CardTitle className="flex items-center text-lg gap-2">
+                <Pill className="h-5 w-5 text-primary" />
+                <span>Treatment History</span>
+              </CardTitle>
+              <CardDescription>TB treatment plans and regimens</CardDescription>
+            </CardHeader>
+            <CardContent className="py-6">
+              {treatments.some((t) => t.regimen_ref?.id.includes("dr_tb")) && (
+                <Alert variant="warning" className="mb-4">
+                  <Pill className="h-4 w-4" />
+                  <AlertTitle>DR-TB Treatment Regimen</AlertTitle>
+                  <AlertDescription>
+                    This treatment plan follows drug-resistant TB protocols with
+                    specialized medications.
+                  </AlertDescription>
+                </Alert>
+              )}
+              {treatmentsLoading ? (
+                <div className="space-y-4">
+                  {[1, 2].map((i) => (
+                    <Skeleton key={i} className="h-32 w-full rounded-md" />
+                  ))}
+                </div>
+              ) : treatments.length > 0 ? (
+                <div className="space-y-6">
+                  {treatments.map((treatment) => {
+                    const isOpen = openTreatments[treatment.id] || false;
+
+                    const getStatusColor = (
+                      status: string | undefined
+                    ): string => {
+                      switch (status?.toLowerCase()) {
+                        case "ongoing":
+                          return "bg-blue-50 border-blue-100";
+                        case "completed":
+                          return "bg-green-50 border-green-100";
+                        case "abandoned":
+                          return "bg-red-50 border-red-100";
+                        case "failed":
+                          return "bg-amber-50 border-amber-100";
+                        default:
+                          return "bg-gray-50 border-gray-100";
+                      }
+                    };
+
+                    const getStatusBadge = (
+                      status: string | undefined
+                    ):
+                      | "default"
+                      | "destructive"
+                      | "outline"
+                      | "secondary"
+                      | "success" => {
+                      switch (status?.toLowerCase()) {
+                        case "ongoing":
+                          return "default";
+                        case "completed":
+                          return "success";
+                        case "abandoned":
+                        case "failed":
+                          return "destructive";
+                        default:
+                          return "outline";
+                      }
+                    };
+
+                    return (
+                      <div
+                        key={treatment.id}
+                        className={`border rounded-md overflow-hidden shadow-sm transition-all duration-200 ${
+                          isOpen ? "ring-2 ring-primary/30" : ""
+                        }`}
+                      >
+                        <div
+                          onClick={() => toggleTreatment(treatment.id)}
+                          className={`p-4 cursor-pointer flex justify-between items-center gap-4 ${getStatusColor(
+                            treatment.status
+                          )} hover:bg-primary/10 transition-colors`}
+                          tabIndex={0}
+                          role="button"
+                          aria-expanded={isOpen}
+                        >
+                          <div className="flex flex-col gap-1 flex-1">
+                            <h3 className="font-medium flex items-center gap-2">
+                              Treatment Plan
+                              {treatment.status && (
+                                <Badge
+                                  className="ml-2"
+                                  variant={getStatusBadge(treatment.status)}
+                                >
+                                  {treatment.status}
+                                </Badge>
+                              )}
+                            </h3>
+                            <div className="flex flex-wrap gap-4 mt-1 text-sm text-muted-foreground">
+                              {treatment.start_date && (
+                                <span>
+                                  Started: {formatDate(treatment.start_date)}
+                                </span>
+                              )}
+                              {treatment.end_date && (
+                                <span>
+                                  Expected end: {formatDate(treatment.end_date)}
+                                </span>
+                              )}
+                              {treatment.regimen_ref && (
+                                <span className="font-medium">
+                                  Regimen:{" "}
+                                  {typeof treatment.regimen_ref === "object" &&
+                                  treatment.regimen_ref.id
+                                    ? treatment.regimen_ref.id
+                                    : "Standard"}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Button size="sm" variant="outline" asChild>
+                              <Link
+                                to={`/dashboard/treatment-plans/view/${treatment.id}`}
+                              >
+                                View Details
+                              </Link>
+                            </Button>
+                            <ChevronDown
+                              className={`h-5 w-5 text-muted-foreground shrink-0 transition-transform ${
+                                isOpen ? "rotate-180" : ""
+                              }`}
+                            />
+                          </div>
+                        </div>
+                        {isOpen && (
+                          <div className="bg-white p-4 border-t">
+                            {/* Treatment phases section */}
+                            {treatment.phases && treatment.phases.length > 0 ? (
+                              <div className="mt-2">
+                                <h4 className="text-sm font-semibold mb-3 text-primary">
+                                  Treatment Phases
+                                </h4>
+                                <div className="space-y-3">
+                                  {treatment.phases.map((phase, index) => (
+                                    <div
+                                      key={phase.id}
+                                      className={`p-3 rounded-md border flex flex-col gap-1 ${
+                                        phase.treatment_status === "Completed"
+                                          ? "border-green-100 bg-green-50"
+                                          : phase.treatment_status === "Ongoing"
+                                          ? "border-blue-100 bg-blue-50"
+                                          : "border-gray-100 bg-gray-50"
+                                      }`}
+                                    >
+                                      <div className="flex justify-between items-center">
+                                        <div className="font-medium flex items-center gap-2">
+                                          {phase.phase_name ||
+                                            `Phase ${
+                                              phase.phase_number || index + 1
+                                            }`}
+                                          {phase.treatment_status && (
+                                            <Badge
+                                              className="ml-2"
+                                              variant={
+                                                phase.treatment_status ===
+                                                "Completed"
+                                                  ? "outline"
+                                                  : phase.treatment_status ===
+                                                    "Ongoing"
+                                                  ? "default"
+                                                  : "secondary"
+                                              }
+                                            >
+                                              {phase.treatment_status}
+                                            </Badge>
+                                          )}
+                                        </div>
+                                        <div className="text-xs text-muted-foreground">
+                                          {phase.start_date &&
+                                            phase.end_date && (
+                                              <span>
+                                                {formatDate(phase.start_date)} -{" "}
+                                                {formatDate(phase.end_date)}
+                                              </span>
+                                            )}
+                                        </div>
+                                      </div>
+                                      {phase.description && (
+                                        <p className="text-sm mt-1 text-muted-foreground">
+                                          {phase.description}
+                                        </p>
+                                      )}
+                                      {phase.outcome && (
+                                        <div className="mt-1 text-sm">
+                                          <span className="font-medium">
+                                            Outcome:
+                                          </span>{" "}
+                                          {phase.outcome}
+                                          {phase.outcome_definition && (
+                                            <p className="text-xs text-muted-foreground mt-1">
+                                              {phase.outcome_definition}
+                                            </p>
+                                          )}
+                                        </div>
+                                      )}
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            ) : (
+                              <p className="text-sm text-muted-foreground italic">
+                                No treatment phases recorded yet
+                              </p>
+                            )}
+                            {/* Notes section */}
+                            {treatment.notes && (
+                              <div className="mt-4 pt-4 border-t">
+                                <h4 className="text-sm font-semibold mb-2 text-primary">
+                                  Notes
+                                </h4>
+                                <p className="text-sm bg-muted/30 p-3 rounded-md">
+                                  {treatment.notes}
+                                </p>
+                              </div>
+                            )}
+                            {/* Prescribed by section */}
+                            <div className="mt-4 pt-3 border-t border-dashed text-xs text-muted-foreground">
+                              <span>
+                                Prescribed by:{" "}
+                                {treatment?.prescribed_by
+                                  ? typeof treatment.prescribed_by === "string"
+                                    ? treatment.prescribed_by
+                                    : Array.isArray(treatment.prescribed_by)
+                                    ? treatment.prescribed_by.join(" ")
+                                    : treatment.prescribed_by
+                                  : "Not specified"}
+                              </span>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="text-center py-10 px-4">
+                  <div className="bg-muted/50 rounded-lg p-6 max-w-md mx-auto">
+                    <AlertCircle className="h-10 w-10 text-muted-foreground mx-auto mb-4" />
+                    <h3 className="text-lg font-medium mb-2">
+                      No Treatment Plans
+                    </h3>
+                    <p className="text-muted-foreground mb-6">
+                      This patient hasn't been assigned any treatment plans yet.
+                      Create one to start tracking their treatment progress.
+                    </p>
+                    <Button
+                      onClick={() =>
+                        navigate(
+                          `/dashboard/treatment-plans/create?patient=${patientId}`
+                        )
+                      }
+                    >
+                      Create Treatment Plan
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Lab Results Tab Content */}
+        <TabsContent value="lab" className="mt-6">
+          {labResultsLoading ? (
+            <div className="space-y-4">
+              {[1, 2, 3].map((i) => (
+                <Skeleton key={i} className="h-24 w-full" />
+              ))}
+            </div>
+          ) : labResults.length === 0 ? (
+            <Card>
+              <CardContent className="pt-6">
+                <div className="text-center py-6">
+                  <FileText className="h-12 w-12 mx-auto text-gray-400" />
+                  <h3 className="mt-2 text-lg font-medium">No Lab Results</h3>
+                  <p className="text-sm text-gray-500 mt-1">
+                    No lab results have been recorded for this patient yet.
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="space-y-4">
+              {labResults.map((result) => (
+                <Card
+                  key={result.id}
+                  className={
+                    result.test_type.toLowerCase().includes("genexpert") &&
+                    result.result.toLowerCase().includes("detected") &&
+                    result.result.toLowerCase().includes("resistance")
+                      ? "border-amber-500 shadow-amber-100"
+                      : ""
+                  }
+                >
+                  <CardHeader className="pb-2">
+                    <div className="flex justify-between items-center">
+                      <div className="flex items-center space-x-2">
+                        <CardTitle className="text-lg">
+                          {result.test_type}
+                        </CardTitle>
+                        {result.status === "normal" && (
+                          <Badge
+                            variant="outline"
+                            className="bg-green-100 text-green-800 border-green-300"
+                          >
+                            Normal
+                          </Badge>
+                        )}
+                        {result.status === "abnormal" && (
+                          <Badge
+                            variant="outline"
+                            className="bg-orange-100 text-orange-800 border-orange-300"
+                          >
+                            Abnormal
+                          </Badge>
+                        )}
+                        {result.status === "critical" && (
+                          <Badge
+                            variant="outline"
+                            className="bg-red-100 text-red-800 border-red-300"
+                          >
+                            Critical
+                          </Badge>
+                        )}
+                        {result.status === "pending" && (
+                          <Badge
+                            variant="outline"
+                            className="bg-blue-100 text-blue-800 border-blue-300"
+                          >
+                            Pending
+                          </Badge>
+                        )}
+                        {result.test_type.toLowerCase().includes("genexpert") &&
+                          result.result.toLowerCase().includes("detected") &&
+                          result.result
+                            .toLowerCase()
+                            .includes("resistance") && (
+                            <Badge
+                              variant="outline"
+                              className="bg-amber-100 text-amber-800 border-amber-300 ml-2"
+                            >
+                              <ShieldAlert className="h-3 w-3 mr-1" />
+                              DR TB Indicator
+                            </Badge>
+                          )}
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => toggleLabResult(result.id)}
+                        className="p-0 h-8 w-8"
+                      >
+                        <ChevronDown
+                          className={`h-5 w-5 transition-transform ${
+                            openLabResults[result.id]
+                              ? "transform rotate-180"
+                              : ""
+                          }`}
+                        />
+                      </Button>
+                    </div>
+                    <CardDescription>
+                      Date: {formatDate(result.test_date)} | Tested by:{" "}
+                      {result.tested_by}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="pb-3">
+                    <div className="font-medium">Result: {result.result}</div>
+                    {openLabResults[result.id] && (
+                      <div className="mt-4 space-y-3">
+                        {result.interpretation && (
+                          <div>
+                            <p className="text-sm font-medium text-gray-500">
+                              Interpretation
+                            </p>
+                            <p className="mt-1">{result.interpretation}</p>
+                          </div>
+                        )}
+                        {result.notes && (
+                          <div>
+                            <p className="text-sm font-medium text-gray-500">
+                              Notes
+                            </p>
+                            <p className="mt-1">{result.notes}</p>
+                          </div>
+                        )}
+                        {result.created_at && (
+                          <div>
+                            <p className="text-sm font-medium text-gray-500">
+                              Record Created At
+                            </p>
+                            <p className="mt-1 text-xs text-gray-600">
+                              {formatTimestamp(result.created_at)}
+                            </p>
+                          </div>
+                        )}
+                        {result.updated_at && (
+                          <div>
+                            <p className="text-sm font-medium text-gray-500">
+                              Record Last Updated At
+                            </p>
+                            <p className="mt-1 text-xs text-gray-600">
+                              {formatTimestamp(result.updated_at)}
+                            </p>
+                          </div>
+                        )}
+                        {result.file_upload && (
+                          <div className="mt-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="flex items-center"
+                              asChild
+                            >
+                              <a
+                                href={result.file_upload}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >
+                                <Download className="h-4 w-4 mr-2" />
+                                Download Report
+                              </a>
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+        </TabsContent>
+
+        {/* Improved Checkups Tab */}
+        <TabsContent value="checkups">
+          <Card className="shadow-md border-2 border-primary/10">
+            <CardHeader className="bg-primary/5 rounded-t-md">
+              <div className="flex justify-between items-center">
+                <CardTitle className="flex items-center gap-2">
+                  <Calendar className="h-5 w-5 text-primary" />
+                  <span>Monthly Checkups</span>
+                </CardTitle>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={toggleCheckupSortOrder}
+                >
+                  <ArrowDownUp className="mr-2 h-4 w-4" />
+                  Sort by Date (
+                  {checkupSortOrder === "asc" ? "Oldest First" : "Newest First"}
+                  )
+                </Button>
+              </div>
+              <CardDescription>
+                History of monthly checkups for this patient.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="py-6">
+              {checkupsLoading ? (
+                <p>Loading checkups...</p>
+              ) : checkups.length > 0 ? (
+                <ul className="space-y-4">
+                  {checkups.map((checkup) => (
+                    <li
+                      key={checkup.id}
+                      className="border rounded-md p-4 shadow-sm transition-all duration-200"
+                    >
+                      <div
+                        className="flex justify-between items-center cursor-pointer gap-4 hover:bg-primary/10 rounded-md p-2"
+                        onClick={() => toggleCheckup(checkup.id)}
+                        tabIndex={0}
+                        role="button"
+                        aria-expanded={openCheckups[checkup.id]}
+                      >
+                        <h4 className="font-semibold flex items-center gap-2">
+                          <Calendar className="h-4 w-4 text-primary" />
+                          Checkup Date: {formatDate(checkup.checkup_date)}
+                        </h4>
+                        <ChevronDown
+                          className={`transform transition-transform ${
+                            openCheckups[checkup.id] ? "rotate-180" : ""
+                          }`}
+                        />
+                      </div>
+                      {openCheckups[checkup.id] && (
+                        <div className="mt-2 space-y-2 text-sm bg-muted/30 rounded-md p-4">
+                          <p>
+                            <strong>Weight:</strong> {checkup.weight || "N/A"}{" "}
+                            kg
+                          </p>
+                          <p>
+                            <strong>Symptom Review:</strong>{" "}
+                            {checkup.symptom_review || "N/A"}
+                          </p>
+                          <p>
+                            <strong>Physical Exam Notes:</strong>{" "}
+                            {checkup.physical_exam_notes || "N/A"}
+                          </p>
+                          <p>
+                            <strong>Adherence Check:</strong>{" "}
+                            {checkup.adherence_check || "N/A"}
+                          </p>
+                          <p>
+                            <strong>Side Effects:</strong>{" "}
+                            {checkup.side_effects || "N/A"}
+                          </p>
+                          <p>
+                            <strong>Labs Requested:</strong>{" "}
+                            {checkup.labs_requested || "N/A"}
+                          </p>
+                          <p>
+                            <strong>Lab Results Summary:</strong>{" "}
+                            {checkup.lab_results_summary || "N/A"}
+                          </p>
+                          <p>
+                            <strong>Nutrition Status:</strong>{" "}
+                            {checkup.nutrition_status || "N/A"}
+                          </p>
+                          <p>
+                            <strong>Mental Health Notes:</strong>{" "}
+                            {checkup.mental_health_notes || "N/A"}
+                          </p>
+                          <p>
+                            <strong>Counseling Notes:</strong>{" "}
+                            {checkup.counseling_notes || "N/A"}
+                          </p>
+                          <p>
+                            <strong>Follow-up Plan:</strong>{" "}
+                            {checkup.followup_plan || "N/A"}
+                          </p>
+                          <p>
+                            <strong>Next Checkup Date:</strong>{" "}
+                            {formatDate(checkup.next_checkup_date)}
+                          </p>
+                          <p>
+                            <strong>Additional Notes:</strong>{" "}
+                            {checkup.notes || "N/A"}
+                          </p>
+                          <p>
+                            <small>
+                              Recorded on: {formatDate(checkup.created_at)}
+                            </small>
+                          </p>
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p>No monthly checkups recorded for this patient.</p>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Rewards Tab */}
+        <TabsContent value="rewards">
+          <div className="grid grid-cols-1 gap-6">
+            <Card className="shadow-md border-2 border-primary/10">
+              <CardHeader className="bg-primary/5 rounded-t-md">
+                <CardTitle className="flex items-center text-lg gap-2">
+                  <BarChart className="h-5 w-5 text-primary" />
+                  <span>Patient Rank & Progress</span>
+                </CardTitle>
+                <CardDescription>
+                  Track the patient's progress through the TB treatment
+                  gamification system
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="py-6">
+                {patientId && patient && (
+                  <PatientRankCard
+                    patientId={patientId}
+                    experience={patient.experience}
+                  />
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+
+        {/* Notifications Tab */}
+        <TabsContent value="notifications">
+          <Card className="shadow-md border-2 border-primary/10">
+            <CardHeader className="bg-primary/5 rounded-t-md">
+              <CardTitle className="flex items-center text-lg gap-2">
+                <MessageSquare className="h-5 w-5 text-primary" />
+                <span>Patient Notifications Log</span>
+              </CardTitle>
+              <CardDescription>
+                A log of SMS messages sent to the patient from the system.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="py-6">
+              {notificationsLoading ? (
+                <div className="flex justify-center items-center p-8">
+                  <div className="flex flex-col items-center">
+                    <RotateCw className="h-8 w-8 animate-spin text-primary mb-2" />
+                    <p className="text-muted-foreground">
+                      Loading notifications...
+                    </p>
+                  </div>
+                </div>
+              ) : notifications.length > 0 ? (
+                <div className="space-y-4">
+                  {notifications.map((notification) => (
+                    <Card
+                      key={notification.id}
+                      className="shadow-sm border border-primary/10"
+                    >
+                      <CardHeader className="p-4 border-b bg-muted/30 rounded-t-md">
+                        <div className="flex justify-between items-center">
+                          <div className="flex items-center gap-2">
+                            {!notification.notification_isRead && (
+                              <span
+                                className="h-2 w-2 rounded-full bg-blue-500"
+                                title="Unread"
+                              ></span>
+                            )}
+                            <Badge variant="outline">
+                              {notification.notification_type
+                                .replace(/_/g, " ")
+                                .toUpperCase()}
+                            </Badge>
+                            <Badge variant="secondary">
+                              Source: {notification.trigger_source}
+                            </Badge>
+                          </div>
+                          <span className="text-xs text-muted-foreground">
+                            {formatTimestamp(notification.created_at)}
+                          </span>
+                        </div>
+                      </CardHeader>
+                      <CardContent className="p-4">
+                        <pre className="whitespace-pre-wrap break-words text-sm font-sans bg-muted/50 p-3 rounded-md">
+                          {notification.notification_msg}
+                        </pre>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-10 px-4">
+                  <div className="bg-muted/50 rounded-lg p-6 max-w-md mx-auto">
+                    <MessageSquare className="h-10 w-10 text-muted-foreground mx-auto mb-4" />
+                    <h3 className="text-lg font-medium mb-2">
+                      No Notifications
+                    </h3>
+                    <p className="text-muted-foreground">
+                      No system notifications have been logged for this patient
+                      yet.
+                    </p>
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+};

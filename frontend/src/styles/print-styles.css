@@ -1,0 +1,184 @@
+/* Print-specific styles */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  .printing,
+  .printing * {
+    visibility: visible;
+  }
+
+  .printing {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+  }
+
+  /* Change approach for title positioning - avoid absolute positioning */
+  .printing .card {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    box-shadow: none;
+    border: none;
+  }
+
+  .printing .print-title {
+    position: relative;
+    order: -1; /* Ensure it appears first */
+    padding-top: 1cm !important;
+    padding-bottom: 1cm !important;
+    margin: 0 !important;
+    page-break-after: avoid;
+    z-index: 1000; /* Ensure it's above other content */
+  }
+
+  .printing .print-title-text {
+    font-size: 16pt !important;
+    margin-bottom: 0.2cm !important;
+    font-weight: bold;
+  }
+
+  /* Hide all form control borders */
+  .printing input,
+  .printing textarea,
+  .printing select,
+  .printing [class*="select-trigger"],
+  .printing .border,
+  .printing [class*="input"],
+  .printing [class*="textarea"],
+  .printing [class*="select"] {
+    border: none !important;
+    box-shadow: none !important;
+    outline: none !important;
+    background: transparent !important;
+  }
+
+  /* Keep divider borders visible but remove internal element borders */
+  .printing .border-b {
+    border-bottom: 1pt solid #000 !important;
+  }
+
+  /* Ensure select content isn't visible in print */
+  .printing [class*="select-content"] {
+    display: none !important;
+  }
+
+  /* Make select values bold to stand out without borders */
+  .printing [class*="select-value"] {
+    font-weight: normal;
+  }
+
+  /* Style selected values */
+  .printing [data-print-value="true"] {
+    font-weight: bold;
+    color: black;
+  }
+
+  /* Remove background colors from inputs */
+  .printing .bg-blue-50 {
+    background: transparent !important;
+  }
+
+  /* Remove the extra space added to card-content */
+  .printing .card-content {
+    margin-top: 0;
+    padding-top: 0;
+  }
+
+  /* Form content spacing */
+  .printing .print-form-content {
+    display: block;
+    margin-top: 0.5cm;
+    position: relative;
+    page-break-before: avoid;
+  }
+
+  /* Page break controls */
+  .printing .print-page-break {
+    page-break-before: always;
+    padding-top: 1cm; /* Add some space at the top of the new page */
+  }
+
+  /* Fix for page breaks in Firefox */
+  @-moz-document url-prefix() {
+    .printing .print-page-break {
+      display: block;
+      height: 1px;
+      margin-top: 99vh;
+    }
+  }
+
+  /* Force the correct display order */
+  .printing .card > * {
+    display: block !important;
+  }
+
+  /* Ensure patient address always shows */
+  .printing [name="patient.address.address"],
+  .printing [name^="patient.address"],
+  .printing input[name^="patient.address"],
+  .printing textarea[name^="patient.address"] {
+    display: block !important;
+    visibility: visible !important;
+  }
+
+  .printing label[for^="patient.address"],
+  .printing label:has(+ [name^="patient.address"]) {
+    display: block !important;
+    visibility: visible !important;
+  }
+
+  /* Title section styling for print */
+  .printing .print-preserve {
+    display: block !important;
+    visibility: visible !important;
+  }
+
+  /* Add extra space above title in print */
+  .printing h1,
+  .printing h2,
+  .printing .text-xl,
+  .printing .text-lg {
+    margin-top: 10pt;
+    margin-bottom: 5pt;
+    font-weight: bold;
+  }
+
+  /* Center elements with print-preserve in printed output */
+  .printing .text-center.print-preserve,
+  .printing .print-preserve .text-center {
+    text-align: center !important;
+    width: 100% !important;
+  }
+
+  /* Hide elements with print-hide class */
+  .printing .print-hide {
+    display: none !important;
+    visibility: hidden !important;
+  }
+
+  /* Control page margins */
+  @page {
+    margin: 0.5cm;
+  }
+
+  /* Make text inputs appear as normal text in print */
+  .printing input,
+  .printing textarea,
+  .printing select {
+    border: none;
+    background: none;
+    padding: 0;
+    margin: 0;
+    font-family: inherit;
+    font-size: inherit;
+    color: black;
+    appearance: none;
+  }
+}

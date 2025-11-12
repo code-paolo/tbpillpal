@@ -1,0 +1,367 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 204 94% 19%; /* Darker shade of #003D61 for better readability */
+    --card: 0 0% 100%;
+    --card-foreground: 204 94% 19%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 204 94% 19%;
+    --primary: 204 100% 19%; /* #003D61 - Dark Blue */
+    --primary-rgb: 0, 61, 97; /* RGB values for the primary color */
+    --primary-foreground: 0 0% 98%;
+    --secondary: 80 100% 93%; /* Light shade of lime green */
+    --secondary-foreground: 204 100% 19%;
+    --accent: 81 98% 47%; /* #AFED02 - Bright Lime Green */
+    --accent-rgb: 175, 237, 2; /* RGB values for the accent color */
+    --accent-foreground: 204 100% 19%;
+    --muted: 204 20% 93%;
+    --muted-foreground: 204 40% 45%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 210 20% 98%;
+    --border: 204 30% 90%;
+    --input: 204 30% 90%;
+    --ring: 204 100% 19%;
+    --radius: 0.5rem;
+    --chart-1: 204 100% 19%;
+    --chart-2: 81 98% 47%;
+    --chart-3: 200 100% 45%;
+    --chart-4: 81 70% 40%;
+    --chart-5: 204 70% 30%;
+  }
+
+  .dark {
+    --background: 204 100% 9%;
+    --foreground: 0 0% 98%;
+    --card: 204 90% 12%;
+    --card-foreground: 0 0% 98%;
+    --popover: 204 90% 12%;
+    --popover-foreground: 0 0% 98%;
+    --primary: 204 100% 30%; /* Lighter variation of primary for dark mode */
+    --primary-rgb: 0, 92, 148; /* RGB values for the dark mode primary color */
+    --primary-foreground: 0 0% 98%;
+    --secondary: 81 80% 25%;
+    --secondary-foreground: 0 0% 98%;
+    --accent: 81 98% 47%; /* Keeping the accent the same for consistency */
+    --accent-rgb: 175, 237, 2; /* RGB values for the accent color */
+    --accent-foreground: 204 100% 9%;
+    --muted: 204 50% 20%;
+    --muted-foreground: 204 30% 70%;
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 204 50% 20%;
+    --input: 204 50% 20%;
+    --ring: 204 100% 30%;
+    --chart-1: 204 100% 30%;
+    --chart-2: 81 98% 47%;
+    --chart-3: 200 100% 60%;
+    --chart-4: 81 70% 40%;
+    --chart-5: 204 70% 40%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+/* Custom animations for loading components */
+@keyframes progress {
+  0% {
+    width: 0%;
+    opacity: 1;
+  }
+  50% {
+    width: 60%;
+    opacity: 0.8;
+  }
+  80% {
+    width: 80%;
+    opacity: 0.7;
+  }
+  100% {
+    width: 100%;
+    opacity: 1;
+  }
+}
+
+.animate-progress {
+  animation: progress 1.5s ease-in-out infinite;
+}
+
+/* Heartbeat animation for medical elements */
+@keyframes heartbeat {
+  0% {
+    transform: scale(1);
+  }
+  14% {
+    transform: scale(1.1);
+  }
+  28% {
+    transform: scale(1);
+  }
+  42% {
+    transform: scale(1.2);
+  }
+  70% {
+    transform: scale(1);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.animate-heartbeat {
+  animation: heartbeat 1.5s ease-in-out infinite;
+}
+
+/* FullCalendar Custom Styles */
+.fc {
+  font-family: inherit;
+}
+
+.fc-theme-standard .fc-scrollgrid {
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.fc-theme-standard td,
+.fc-theme-standard th {
+  border-color: hsl(var(--border));
+}
+
+.fc-col-header-cell {
+  background: hsl(var(--muted));
+  font-weight: 600;
+  color: hsl(var(--muted-foreground));
+  padding: 8px 4px;
+  text-transform: uppercase;
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+}
+
+.fc-daygrid-day {
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.fc-daygrid-day:hover {
+  background-color: hsl(var(--muted) / 0.5);
+}
+
+.fc-daygrid-day-number {
+  color: hsl(var(--foreground));
+  font-weight: 500;
+  padding: 4px 8px;
+  margin: 2px;
+  border-radius: 4px;
+  transition: all 0.15s ease;
+}
+
+.fc-day-today .fc-daygrid-day-number {
+  background-color: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  font-weight: 600;
+}
+
+.fc-day-today-custom {
+  background-color: hsl(var(--primary) / 0.05);
+}
+
+.fc-day-other {
+  opacity: 0.5;
+}
+
+.fc-event {
+  border: none !important;
+  border-radius: 4px !important;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  margin: 1px;
+  height: 72px !important; /* Fixed height for consistency */
+  min-height: 72px !important;
+  max-height: 72px !important;
+}
+
+.fc-event:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+.fc-event .fc-event-main {
+  height: 100% !important;
+  padding: 0 !important;
+}
+
+.fc-event .fc-event-main-frame {
+  height: 100% !important;
+}
+
+.fc-daygrid-event {
+  height: 72px !important;
+  min-height: 72px !important;
+}
+
+.fc-daygrid-event-harness {
+  height: 72px !important;
+  min-height: 72px !important;
+}
+
+.fc-event-holiday {
+  background: linear-gradient(135deg, #fef3c7, #fbbf24) !important;
+  border: 1px solid #f59e0b !important;
+  color: #92400e !important;
+}
+
+.fc-event-reminder {
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.fc-toolbar {
+  margin-bottom: 16px;
+}
+
+.fc-toolbar-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: hsl(var(--foreground));
+}
+
+.fc-button {
+  background: hsl(var(--background)) !important;
+  border: 1px solid hsl(var(--border)) !important;
+  color: hsl(var(--foreground)) !important;
+  font-weight: 500;
+  border-radius: 6px !important;
+  padding: 6px 12px !important;
+  transition: all 0.15s ease !important;
+}
+
+.fc-button:hover {
+  background: hsl(var(--muted)) !important;
+  border-color: hsl(var(--border)) !important;
+  transform: translateY(-1px);
+}
+
+.fc-button:focus {
+  box-shadow: 0 0 0 2px hsl(var(--ring)) !important;
+}
+
+.fc-button:active,
+.fc-button-active {
+  background: hsl(var(--primary)) !important;
+  color: hsl(var(--primary-foreground)) !important;
+  border-color: hsl(var(--primary)) !important;
+}
+
+.fc-today-button {
+  background: hsl(var(--accent)) !important;
+  color: hsl(var(--accent-foreground)) !important;
+  border-color: hsl(var(--accent)) !important;
+}
+
+.fc-today-button:hover {
+  background: hsl(var(--accent) / 0.9) !important;
+}
+
+.fc-more-link {
+  color: hsl(var(--primary));
+  font-weight: 500;
+  text-decoration: none;
+  padding: 2px 4px;
+  border-radius: 3px;
+  transition: background-color 0.15s ease;
+}
+
+.fc-more-link:hover {
+  background-color: hsl(var(--primary) / 0.1);
+  text-decoration: none;
+}
+
+.fc-popover {
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+  background: hsl(var(--background));
+}
+
+.fc-popover-header {
+  background: hsl(var(--muted));
+  color: hsl(var(--muted-foreground));
+  font-weight: 600;
+  padding: 8px 12px;
+  border-bottom: 1px solid hsl(var(--border));
+}
+
+.fc-popover-body {
+  padding: 8px;
+}
+
+/* Philippine Holiday Styles */
+.philippine-holiday .fc-event-title {
+  font-weight: 600;
+  font-size: 0.75rem;
+}
+
+/* Responsive improvements */
+@media (max-width: 768px) {
+  .fc-toolbar {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .fc-toolbar-chunk {
+    display: flex;
+    justify-content: center;
+  }
+
+  .fc-toolbar-title {
+    font-size: 1.25rem;
+    text-align: center;
+  }
+
+  .fc-daygrid-day-number {
+    font-size: 0.875rem;
+  }
+
+  .fc-event {
+    font-size: 0.7rem;
+    height: 68px !important; /* Slightly smaller on mobile */
+    min-height: 68px !important;
+    max-height: 68px !important;
+  }
+
+  .fc-daygrid-event {
+    height: 68px !important;
+    min-height: 68px !important;
+  }
+
+  .fc-daygrid-event-harness {
+    height: 68px !important;
+    min-height: 68px !important;
+  }
+}
+
+/* Ensure day cells have consistent height */
+.fc-daygrid-day-frame {
+  min-height: 120px;
+}
+
+/* Better spacing for event containers */
+.fc-daygrid-day-events {
+  margin-top: 2px;
+  margin-bottom: 2px;
+}
+
+.fc-daygrid-event-harness {
+  margin-bottom: 2px;
+}

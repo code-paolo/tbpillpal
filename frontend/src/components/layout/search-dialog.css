@@ -1,0 +1,406 @@
+/* CSS Variables */
+:root {
+  --primary: hsl(var(--primary, 204 100% 19%)); /* #003D61 - Dark Blue */
+  --primary-rgb: 0, 61, 97; /* RGB values for the primary color */
+  --accent: hsl(var(--accent, 81 98% 47%)); /* #AFED02 - Bright Lime Green */
+  --accent-rgb: 175, 237, 2; /* RGB values for the accent color */
+  --anim-duration: 0.3s;
+}
+
+/* Custom styles for search dialog overlay */
+[data-radix-dialog-overlay] {
+  backdrop-filter: blur(8px) !important;
+  background-color: rgba(
+    0,
+    61,
+    97,
+    0.3
+  ) !important; /* Using primary color with transparency */
+}
+
+/* Dialog animation */
+[data-radix-dialog-content] {
+  animation: dialogSlideIn 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+  border: 1px solid rgba(var(--primary-rgb), 0.1);
+  box-shadow: 0 8px 30px rgba(var(--primary-rgb), 0.2);
+}
+
+@keyframes dialogSlideIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -48%) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+/* Search result item animations */
+@keyframes fadeOutAndSlide {
+  0% {
+    opacity: 1;
+    transform: translateX(0) translateY(0);
+    max-height: 100px;
+  }
+  70% {
+    opacity: 0;
+    transform: translateX(20px) translateY(0);
+    max-height: 100px;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(20px) translateY(-20px);
+    max-height: 0;
+    margin: 0;
+    padding: 0;
+  }
+}
+
+@keyframes fadeInAndSlide {
+  0% {
+    opacity: 0;
+    transform: translateX(-20px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* Enhance the dialog content */
+.search-result-item {
+  transition: all var(--anim-duration) cubic-bezier(0.22, 1, 0.36, 1);
+  border-left: 2px solid transparent;
+  position: relative;
+  overflow: hidden;
+  animation: fadeInAndSlide var(--anim-duration) ease-out forwards;
+}
+
+.search-result-item.filtered-out {
+  animation: fadeOutAndSlide var(--anim-duration) ease-out forwards;
+  pointer-events: none;
+}
+
+.search-result-item:hover {
+  transform: translateX(4px);
+  background-color: rgba(var(--primary-rgb), 0.06);
+  border-left: 2px solid var(--primary);
+}
+
+.search-result-item::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    rgba(var(--primary-rgb), 0.1) 0%,
+    transparent 20%
+  );
+  transform: translateX(-100%);
+  transition: transform 0.4s ease-out;
+  pointer-events: none;
+}
+
+.search-result-item:hover::after {
+  transform: translateX(0);
+}
+
+.search-result-item .highlight {
+  font-weight: 500;
+  color: var(--primary);
+  text-decoration: underline;
+  text-decoration-color: rgba(var(--accent-rgb), 0.7);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+.search-result-item.exact-match {
+  background-color: rgba(var(--primary-rgb), 0.08);
+  border-left-color: var(--accent);
+  z-index: 10;
+  position: relative;
+}
+
+/* Search result item animations - with staggered timing */
+.search-result-item.filtered-out:nth-child(1) {
+  animation-delay: 0s;
+}
+.search-result-item.filtered-out:nth-child(2) {
+  animation-delay: 0.05s;
+}
+.search-result-item.filtered-out:nth-child(3) {
+  animation-delay: 0.1s;
+}
+.search-result-item.filtered-out:nth-child(4) {
+  animation-delay: 0.15s;
+}
+.search-result-item.filtered-out:nth-child(5) {
+  animation-delay: 0.2s;
+}
+.search-result-item.filtered-out:nth-child(6) {
+  animation-delay: 0.25s;
+}
+.search-result-item.filtered-out:nth-child(7) {
+  animation-delay: 0.3s;
+}
+.search-result-item.filtered-out:nth-child(8) {
+  animation-delay: 0.35s;
+}
+.search-result-item.filtered-out:nth-child(9) {
+  animation-delay: 0.4s;
+}
+.search-result-item.filtered-out:nth-child(10) {
+  animation-delay: 0.45s;
+}
+
+/* Exact match animation - make it stand out */
+.search-result-item.exact-match {
+  animation: pulseHighlight 0.6s ease-in-out;
+  z-index: 10;
+}
+
+@keyframes pulseHighlight {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(var(--accent-rgb), 0.2);
+  }
+  50% {
+    transform: scale(1.02);
+    box-shadow: 0 0 0 6px rgba(var(--accent-rgb), 0.1);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(var(--accent-rgb), 0);
+  }
+}
+
+/* Match quality indicators */
+.search-result-item:before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  width: 2px;
+  background: var(--accent);
+  opacity: 0;
+  transform: scaleY(0);
+  transform-origin: center;
+  transition: transform var(--anim-duration) cubic-bezier(0.22, 1, 0.36, 1),
+    opacity var(--anim-duration) cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.search-result-item.match-quality-high:before {
+  opacity: 1;
+  transform: scaleY(0.9);
+}
+
+.search-result-item.match-quality-medium:before {
+  opacity: 0.6;
+  transform: scaleY(0.6);
+}
+
+.search-result-item.match-quality-low:before {
+  opacity: 0.3;
+  transform: scaleY(0.3);
+}
+
+/* Search keyboard navigation */
+.search-result-item:focus-visible {
+  outline: none;
+  background-color: rgba(var(--primary-rgb), 0.1);
+  border-left-color: var(--accent);
+}
+
+.search-result-item.selected {
+  background-color: rgba(var(--primary-rgb), 0.08);
+  border-left-color: var(--accent);
+}
+
+/* Custom scrollbar for search results */
+.search-results::-webkit-scrollbar {
+  width: 6px;
+}
+
+.search-results::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.search-results::-webkit-scrollbar-thumb {
+  background-color: rgba(var(--primary-rgb), 0.2);
+  border-radius: 20px;
+}
+
+.search-results::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(var(--primary-rgb), 0.4);
+}
+
+/* A subtle loading animation for search */
+@keyframes pulse {
+  0% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.6;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.search-loading {
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+/* Custom styling for search dialog */
+.search-results .search-result-item {
+  transition: all 0.2s ease;
+}
+
+.search-results .search-result-item.exact-match {
+  background-color: rgba(var(--primary-rgb), 0.1);
+  border-left: 2px solid hsl(var(--primary));
+}
+
+.search-results .search-result-item.selected {
+  background-color: hsl(var(--accent) / 0.2);
+}
+
+.search-results .search-result-item .highlight {
+  color: hsl(var(--primary));
+  font-weight: 600;
+}
+
+.search-results .search-result-item.filtered-out {
+  opacity: 0.6;
+}
+
+/* Match quality indicators - visual cues based on match quality */
+.search-results .match-quality-high {
+  border-left: 2px solid hsl(var(--primary));
+}
+
+.search-results .match-quality-medium {
+  border-left: 2px solid hsl(var(--accent) / 0.7);
+}
+
+.search-results .match-quality-low {
+  border-left: 2px solid transparent;
+}
+
+/* Animation for nested items in minimized sidebar */
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateX(-5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.minimized-sidebar-nested-item {
+  animation: slideIn 0.2s ease forwards;
+}
+
+/* Custom scrollbar styling */
+.scrollbar-thin {
+  scrollbar-width: thin;
+}
+
+.scrollbar-thin::-webkit-scrollbar {
+  width: 4px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background-color: rgba(var(--primary-rgb), 0.1);
+  border-radius: 10px;
+}
+
+.scrollbar-thin:hover::-webkit-scrollbar-thumb {
+  background-color: rgba(var(--primary-rgb), 0.2);
+}
+
+/* Add a subtle backdrop effect to dialogs */
+.DialogOverlay {
+  backdrop-filter: blur(4px);
+}
+
+/* Tooltip improvements */
+.TooltipContent[data-side="right"] {
+  transition: transform 0.2s ease;
+  transform-origin: left center;
+}
+
+/* Visual indicators for active items */
+.active-nav-indicator {
+  position: absolute;
+  width: 3px;
+  left: 0;
+  top: 15%;
+  height: 70%;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    hsl(var(--accent)),
+    transparent
+  );
+  border-radius: 0 3px 3px 0;
+  opacity: 0.8;
+}
+
+/* Special effects for collapsed sidebar */
+.collapsed-sidebar-item {
+  position: relative;
+  overflow: hidden;
+}
+
+.collapsed-sidebar-item::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: radial-gradient(
+    circle at center,
+    hsl(var(--accent) / 0.2) 0%,
+    transparent 70%
+  );
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.collapsed-sidebar-item:hover::after {
+  opacity: 1;
+}
+
+/* Minimal CSS for animations only */
+.search-dialog-enter {
+  opacity: 0;
+  transform: translateY(-10px);
+}
+
+.search-dialog-enter-active {
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 150ms ease-out, transform 150ms ease-out;
+}
+
+.search-dialog-exit {
+  opacity: 1;
+}
+
+.search-dialog-exit-active {
+  opacity: 0;
+  transition: opacity 150ms ease-in;
+}

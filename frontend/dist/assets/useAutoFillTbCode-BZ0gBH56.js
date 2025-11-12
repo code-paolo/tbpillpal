@@ -1,0 +1,1 @@
+import{T as c}from"./index-C3MCJcqQ.js";function r({form:s,patient:e,treatmentCompleted:b=!1,fieldName:u="tb_code"}){c.useEffect(()=>{e&&e.tb_code&&(s.setValue(u,e.tb_code),b?s.register(u,{disabled:!1}):s.register(u,{disabled:!0}))},[e,b,u,s])}export{r as u};
